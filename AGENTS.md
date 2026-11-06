@@ -12,7 +12,7 @@
 
 - `docs/agents/core/架构与仓库.md`
 - `docs/agents/release/发布与更新.md`
-- `docs/agents/安全与签名.md`
+- `docs/agents/security/安全与签名.md`
 - `docs/agents/release/运维与发布.md`
 - `docs/agents/testing/测试框架.md`
 
