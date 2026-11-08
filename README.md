@@ -2,6 +2,16 @@
 
 > Uilo 子应用发布与上传
 
+## 安装
+
+```bash
+pnpm add -D @uilo/cli-publish
+```
+
+## 使用
+
+通过 `@uilo/cli` 调用，或在脚本中导入 `@uilo/cli-publish`。
+
 ## 用途
 
 按 Hub 发布 API 上传已签名 release。
