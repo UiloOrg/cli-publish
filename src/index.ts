@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -37,6 +38,10 @@ interface Manifest {
 
 const sha256 = (data: Buffer): string => createHash('sha256').update(data).digest('hex');
 
+const require = createRequire(import.meta.url);
+const pkg = require('../package.json') as { version: string };
+const USER_AGENT = `UiloCli/${pkg.version}`;
+
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 interface WaitOptions {
@@ -52,7 +57,7 @@ const waitForTask = async (options: WaitOptions): Promise<string> => {
   let status = 'PENDING';
   while (Date.now() < deadline) {
     const response = await fetch(`${base}/v1/tasks/${encodeURIComponent(taskId)}`, {
-      headers: { authorization: `Bearer ${token}` },
+      headers: { authorization: `Bearer ${token}`, 'user-agent': USER_AGENT },
     });
     if (response.ok) {
       const task = (await response.json()) as { status: string };
@@ -81,6 +86,7 @@ export const publishApp = async (options: PublishOptions): Promise<PublishResult
     method: 'POST',
     headers: {
       'content-type': 'application/json',
+      'user-agent': USER_AGENT,
       authorization: `Bearer ${options.token}`,
     },
     body: JSON.stringify({
