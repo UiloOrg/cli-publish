@@ -11,8 +11,12 @@
       "import": "./dist/index.js"
     }
   },
+  "bin": {
+    "uilo-release": "./scripts/release.mjs"
+  },
   "files": [
-    "dist"
+    "dist",
+    "scripts/release.mjs"
   ],
   "scripts": {
     "build": "tsup src/index.ts --format esm --dts --clean",
