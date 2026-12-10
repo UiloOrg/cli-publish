@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 
 const args = process.argv.slice(2);
 const apply = args.includes('--apply');
@@ -98,7 +98,18 @@ if (!noTag) {
 }
 
 if (kitRoot) {
-  run(process.execPath, [join(kitRoot, 'scripts', 'sync-readmes.mjs')], kitRoot);
+  const parts = relative(kitRoot, cwd).split(sep);
+  const category = parts[1];
+  const name = parts[2];
+  if (category && name && existsSync(join(kitRoot, 'scripts', 'docs-package.mjs'))) {
+    run(
+      process.execPath,
+      [join(kitRoot, 'scripts', 'docs-package.mjs'), '--only', `${category}/${name}`],
+      kitRoot,
+    );
+  } else if (has('docs:gen')) {
+    run('pnpm', ['run', 'docs:gen']);
+  }
 } else if (has('docs:gen')) {
   run('pnpm', ['run', 'docs:gen']);
 }
