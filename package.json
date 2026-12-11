@@ -1,6 +1,6 @@
 {
   "name": "@uilo/cli-publish",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Uilo 子应用发布与上传",
   "type": "module",
   "main": "./dist/index.js",
@@ -29,8 +29,7 @@
     "test:coverage": "vitest run --coverage --coverage.reportsDirectory=coverage --coverage.reporter=json-summary --coverage.reporter=text",
     "format:check": "prettier --check .",
     "ci": "uilo-ci",
-    "test:rules": "uilo-rules validate && uilo-rules check-rules && uilo-rules index --check && uilo-rules check",
-    "postinstall": "uilo-rules index --write"
+    "test:rules": "uilo-rules validate && uilo-rules check-rules && uilo-rules index --check && uilo-rules check"
   },
   "devDependencies": {
     "@vitest/coverage-v8": "^2.1.8",
