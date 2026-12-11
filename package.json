@@ -1,6 +1,6 @@
 {
   "name": "@uilo/cli-publish",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Uilo 子应用发布与上传",
   "type": "module",
   "main": "./dist/index.js",
