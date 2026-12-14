@@ -1,37 +1,71 @@
 # @uilo/cli-publish
 
-> Uilo 子应用发布与上传
+English | [简体中文](https://github.com/UiloOrg/cli-publish/blob/main/README.zh-CN.md)
 
-## 安装
+> Auto-generated. Edit `content/zh-CN.md` in this package, then run `pnpm docs:gen`.
+
+- Category: CLI
+- Since: 0.1.2
+- Repository: [UiloOrg/cli-publish](https://github.com/UiloOrg/cli-publish)
+- Documentation: [uiloorg.github.io/cli/cli/cli-publish](https://uiloorg.github.io/cli/cli/cli-publish)
+
+## Install
 
 ```bash
-pnpm add -D @uilo/cli-publish
+pnpm add @uilo/cli-publish
 ```
 
-## 使用
+## API
 
-通过 `@uilo/cli` 调用，或在脚本中导入 `@uilo/cli-publish`。
+### Functions
 
-## 用途
+#### `publishApp`
 
-按 Hub 发布 API 上传已签名 release。
+```ts
+publishApp(options: PublishOptions): Promise<PublishResult>
+```
 
-## 命令
+| Parameter | Type             | Default | Description |
+| --------- | ---------------- | ------- | ----------- |
+| `options` | `PublishOptions` | —       | —           |
 
-| 命令             | 说明     |
-| ---------------- | -------- |
-| `pnpm build`     | 构建     |
-| `pnpm typecheck` | 类型检查 |
-| `pnpm lint`      | 代码检查 |
-| `pnpm test`      | 运行测试 |
-| `pnpm format`    | 格式化   |
+**Returns**：`Promise<PublishResult>`
 
-## 环境变量
+### Variables
 
-无。
+| Variable         | Type     | Value                       | Description |
+| ---------------- | -------- | --------------------------- | ----------- |
+| `MANIFEST_FILE`  | `string` | `'resources.manifest.json'` | —           |
+| `ARCHIVE_FILE`   | `string` | `'resources.tar.gz'`        | —           |
+| `SIGNATURE_FILE` | `string` | `'resources.manifest.sig'`  | —           |
 
-## 规则与克隆
+### Type definitions
 
-- 共用规则：`docs/agents/AGENTS.md`；本仓差异：`AGENTS.md`。
-- 独立克隆需带规则 submodule：`git clone --recurse-submodules <repo>`。
-- 规则只在规则子仓修改，本仓只更新 submodule 指针。
+#### `PublishSource`
+
+| Field       | Type                                            | Default | Description |
+| ----------- | ----------------------------------------------- | ------- | ----------- |
+| `type`      | `'internal' \| 'github' \| 'gitee' \| 'custom'` | `—`     | —           |
+| `url`       | `string`                                        | `—`     | —           |
+| `priority?` | `number`                                        | `—`     | —           |
+| `region?`   | `string`                                        | `—`     | —           |
+
+#### `PublishOptions`
+
+| Field             | Type              | Default | Description |
+| ----------------- | ----------------- | ------- | ----------- |
+| `projectDir`      | `string`          | `—`     | —           |
+| `hubUrl`          | `string`          | `—`     | —           |
+| `token`           | `string`          | `—`     | —           |
+| `channel?`        | `string`          | `—`     | —           |
+| `sources?`        | `PublishSource[]` | `—`     | —           |
+| `countries?`      | `string[]`        | `—`     | —           |
+| `pollIntervalMs?` | `number`          | `—`     | —           |
+| `timeoutMs?`      | `number`          | `—`     | —           |
+
+#### `PublishResult`
+
+| Field    | Type     | Default | Description |
+| -------- | -------- | ------- | ----------- |
+| `taskId` | `string` | `—`     | —           |
+| `status` | `string` | `—`     | —           |
