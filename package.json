@@ -16,7 +16,8 @@
   },
   "files": [
     "dist",
-    "scripts/release.mjs"
+    "scripts/release.mjs",
+    "locales"
   ],
   "scripts": {
     "build": "tsup src/index.ts --format esm --dts --clean",
@@ -40,8 +41,9 @@
     "tsup": "^8.3.5",
     "typescript": "^5.7.2",
     "vitest": "^2.1.8",
-    "@uilo/config": "^0.2.0",
-    "@uilo/cli-rules": "^0.2.0"
+    "@uilo/config": "^0.2.12",
+    "@uilo/cli-rules": "^0.2.0",
+    "@uilo/cli-ci": "^0.1.0"
   },
   "simple-git-hooks": {
     "pre-commit": "pnpm exec lint-staged"
@@ -57,5 +59,10 @@
   },
   "publishConfig": {
     "access": "restricted"
+  },
+  "dependencies": {
+    "commander": "^12.1.0",
+    "@uilo/cli-i18n": "^0.1.0",
+    "@uilo/config": "^0.2.12"
   }
 }
