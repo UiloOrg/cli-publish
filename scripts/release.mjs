@@ -2,20 +2,63 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const args = process.argv.slice(2);
-const apply = args.includes('--apply');
-const noPublish = args.includes('--no-publish');
-const noTag = args.includes('--no-tag');
-const noCommit = args.includes('--no-commit');
-const bumpIndex = args.indexOf('--bump');
-const bump = bumpIndex >= 0 ? args[bumpIndex + 1] : '';
+import {
+  createCliI18n,
+  createCliReporter,
+  loadCliMessages,
+  resolveCliI18nConfig,
+} from '@uilo/cli-i18n';
+import { loadUiloConfig } from '@uilo/config/docs';
+import { Command } from 'commander';
+
+const packageRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
+const readConfig = () => {
+  try {
+    const loaded = loadUiloConfig(packageRoot);
+    return resolveCliI18nConfig(loaded.config?.cli?.i18n ?? {});
+  } catch {
+    return resolveCliI18nConfig();
+  }
+};
+const cliConfig = readConfig();
+const argv = process.argv.slice(2);
+const i18n = createCliI18n({
+  messages: loadCliMessages([join(packageRoot, cliConfig.dir)], cliConfig.locales),
+  argv,
+  available: cliConfig.locales,
+  defaultLocale: cliConfig.defaultLocale,
+  sourceLocale: cliConfig.sourceLocale,
+});
+const reporter = createCliReporter({ i18n, json: argv.includes('--json') });
+const t = (key, params) => i18n.format(key, params);
+
+const program = new Command();
+program
+  .name('uilo-release')
+  .description(t('cli.release.help.description'))
+  .option('-a, --apply', t('cli.release.help.apply'))
+  .option('-P, --no-publish', t('cli.release.help.publish'))
+  .option('-T, --no-tag', t('cli.release.help.tag'))
+  .option('-C, --no-commit', t('cli.release.help.commit'))
+  .option('-b, --bump <type>', t('cli.release.help.bump'))
+  .option('-l, --lang <locale>', t('cli.release.help.lang'))
+  .option('-j, --json', t('cli.release.help.json'));
+program.parse();
+
+const opts = program.opts();
+const apply = Boolean(opts.apply);
+const noPublish = opts.publish === false;
+const noTag = opts.tag === false;
+const noCommit = opts.commit === false;
+const bump = opts.bump ?? '';
 
 const cwd = process.cwd();
 const pkgPath = join(cwd, 'package.json');
 const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
 const name = pkg.name;
-if (!name?.startsWith('@uilo/')) throw new Error('不是 @uilo 包，无法发布');
+if (!name?.startsWith('@uilo/')) throw new Error(t('cli.release.error.notUilo'));
 
 let version = pkg.version;
 if (bump) {
@@ -23,7 +66,7 @@ if (bump) {
   if (bump === 'major') version = `${major + 1}.0.0`;
   else if (bump === 'minor') version = `${major}.${minor + 1}.0`;
   else if (bump === 'patch') version = `${major}.${minor}.${patch + 1}`;
-  else throw new Error(`未知 bump 类型：${bump}`);
+  else throw new Error(t('cli.release.error.unknownBump', { type: bump }));
 }
 const tag = `${name}@${version}`;
 
@@ -60,19 +103,34 @@ const kitRoot = (() => {
   return '';
 })();
 
-console.log(`uilo-release ${tag}${apply ? '' : '（dry-run）'}`);
-console.log(`- 版本：${pkg.version} -> ${version}${bump ? '' : '（未 bump，用当前）'}`);
-console.log(`- changelog：${has('changelog') ? 'pnpm changelog' : '无脚本，跳过'}`);
-console.log(`- build：${has('build') ? 'pnpm build' : '无'}`);
-console.log(
-  `- 文档：${kitRoot ? 'kit sync-readmes（聚合）' : has('docs:gen') ? 'pnpm docs:gen' : '无'}`,
-);
-console.log(`- 发布：${noPublish ? '跳过' : 'npm publish（当前 npm 配置，已存在跳过）'}`);
-console.log(`- tag：${noTag ? '跳过' : tag}`);
-console.log(`- 提交：${noCommit ? '跳过' : 'CHANGELOG/README/package.json'}`);
+reporter.info('cli.release.version', {
+  from: pkg.version,
+  to: version,
+  suffix: apply ? '' : t('cli.release.dryRunSuffix'),
+});
+reporter.info('cli.release.changelog', {
+  value: has('changelog') ? t('cli.release.runChangelog') : t('cli.release.skipNoScript'),
+});
+reporter.info('cli.release.build', {
+  value: has('build') ? t('cli.release.runBuild') : t('cli.release.none'),
+});
+reporter.info('cli.release.docs', {
+  value: kitRoot
+    ? t('cli.release.docsKit')
+    : has('docs:gen')
+      ? t('cli.release.docsOther')
+      : t('cli.release.none'),
+});
+reporter.info('cli.release.publish', {
+  value: noPublish ? t('cli.release.skip') : t('cli.release.publishValue'),
+});
+reporter.info('cli.release.tag', { value: noTag ? t('cli.release.skip') : tag });
+reporter.info('cli.release.commit', {
+  value: noCommit ? t('cli.release.skip') : t('cli.release.commitValue'),
+});
 
 if (!apply) {
-  console.log('\n================ dry-run 结束（加 --apply 执行）================');
+  console.log(`\n${t('cli.release.dryRunEnd')}`);
   process.exit(0);
 }
 
@@ -83,7 +141,7 @@ if (has('build')) run('pnpm', ['run', 'build']);
 
 if (!noPublish) {
   if (out('npm', ['view', `${name}@${version}`, 'version'])) {
-    console.log(`已存在 ${name}@${version}，跳过发布`);
+    reporter.info('cli.release.exists', { name, version });
   } else {
     run('npm', ['publish', '--access', 'restricted']);
   }
@@ -91,7 +149,7 @@ if (!noPublish) {
 
 if (!noTag) {
   if (out('git', ['tag', '--list', tag])) {
-    console.log(`tag ${tag} 已存在，跳过`);
+    reporter.info('cli.release.tagExists', { tag });
   } else {
     run('git', ['tag', '-a', tag, '-m', tag]);
   }
@@ -127,8 +185,8 @@ if (!noCommit) {
   if (out('git', ['diff', '--cached', '--name-only'])) {
     run('git', ['commit', '--no-verify', '-m', `chore(release): ${tag}`]);
   } else {
-    console.log('无产物改动，跳过提交');
+    reporter.info('cli.release.noChanges');
   }
 }
 
-console.log(`\n================ 发布完成：${tag} ================`);
+console.log(`\n${t('cli.release.done', { tag })}`);

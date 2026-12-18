@@ -1,0 +1,43 @@
+{
+  "cli": {
+    "release": {
+      "error": {
+        "notUilo": "不是 @uilo 包，无法发布",
+        "unknownBump": "未知 bump 类型：{type}"
+      },
+      "dryRunSuffix": "（dry-run）",
+      "version": "版本：{from} -> {to}{suffix}",
+      "noBump": "（未 bump，用当前）",
+      "changelog": "changelog：{value}",
+      "build": "build：{value}",
+      "docs": "文档：{value}",
+      "publish": "发布：{value}",
+      "tag": "tag：{value}",
+      "commit": "提交：{value}",
+      "none": "无",
+      "skip": "跳过",
+      "skipNoScript": "无脚本，跳过",
+      "runChangelog": "pnpm changelog",
+      "runBuild": "pnpm build",
+      "docsKit": "kit sync-readmes（聚合）",
+      "docsOther": "pnpm docs:gen",
+      "publishValue": "npm publish（当前 npm 配置，已存在跳过）",
+      "commitValue": "CHANGELOG/README/package.json",
+      "dryRunEnd": "================ dry-run 结束（加 --apply 执行）================",
+      "exists": "已存在 {name}@{version}，跳过发布",
+      "tagExists": "tag {tag} 已存在，跳过",
+      "noChanges": "无产物改动，跳过提交",
+      "done": "================ 发布完成：{tag} ================",
+      "help": {
+        "description": "Uilo 包发布与版本管理",
+        "apply": "执行发布（默认 dry-run）",
+        "publish": "跳过 npm publish",
+        "tag": "跳过 git tag",
+        "commit": "跳过 git commit",
+        "bump": "版本递增类型 major | minor | patch",
+        "lang": "输出语言",
+        "json": "结构化输出"
+      }
+    }
+  }
+}

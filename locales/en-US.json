@@ -1,0 +1,43 @@
+{
+  "cli": {
+    "release": {
+      "error": {
+        "notUilo": "Not a @uilo package; cannot publish",
+        "unknownBump": "Unknown bump type: {type}"
+      },
+      "dryRunSuffix": " (dry-run)",
+      "version": "Version: {from} -> {to}{suffix}",
+      "noBump": " (not bumped, keep current)",
+      "changelog": "changelog: {value}",
+      "build": "build: {value}",
+      "docs": "Docs: {value}",
+      "publish": "Publish: {value}",
+      "tag": "tag: {value}",
+      "commit": "Commit: {value}",
+      "none": "none",
+      "skip": "skipped",
+      "skipNoScript": "no script, skipped",
+      "runChangelog": "pnpm changelog",
+      "runBuild": "pnpm build",
+      "docsKit": "kit sync-readmes (aggregate)",
+      "docsOther": "pnpm docs:gen",
+      "publishValue": "npm publish (current npm config, skipped if exists)",
+      "commitValue": "CHANGELOG/README/package.json",
+      "dryRunEnd": "================ dry-run finished (add --apply to execute) ================",
+      "exists": "{name}@{version} already exists; skipped publishing",
+      "tagExists": "tag {tag} already exists; skipped",
+      "noChanges": "No output changes; skipped commit",
+      "done": "================ Release complete: {tag} ================",
+      "help": {
+        "description": "Uilo package release and versioning",
+        "apply": "Execute the release (dry-run by default)",
+        "publish": "Skip npm publish",
+        "tag": "Skip git tag",
+        "commit": "Skip git commit",
+        "bump": "Bump type: major | minor | patch",
+        "lang": "Output language",
+        "json": "Structured output"
+      }
+    }
+  }
+}
