@@ -1,8 +1,12 @@
-# @uilo/cli-publish
+# Release CLI @uilo/cli-publish
 
 English | [简体中文](https://github.com/UiloOrg/cli-publish/blob/main/README.zh-CN.md)
 
 > Auto-generated. Edit `content/zh-CN.md` in this package, then run `pnpm docs:gen`.
+
+Runs the release flow: changelog, build, publish, tags and commits according to version rules.
+
+**When to use**：Use when releasing an @uilo package with version, tag and changelog updates.
 
 - Category: CLI
 - Since: 0.1.2
@@ -14,6 +18,24 @@ English | [简体中文](https://github.com/UiloOrg/cli-publish/blob/main/README
 ```bash
 pnpm add @uilo/cli-publish
 ```
+
+## Commands
+
+### `uilo-release`
+
+Uilo package release and versioning
+
+**Usage**: `uilo-release [options]`
+
+| Options            | Type    | Default | Description                              |
+| ------------------ | ------- | ------- | ---------------------------------------- |
+| `-a, --apply`      | boolean | —       | Execute the release (dry-run by default) |
+| `-P, --no-publish` | boolean | —       | Skip npm publish                         |
+| `-T, --no-tag`     | boolean | —       | Skip git tag                             |
+| `-C, --no-commit`  | boolean | —       | Skip git commit                          |
+| `-b, --bump`       | string  | —       | Bump type: major \| minor \| patch       |
+| `-l, --lang`       | string  | —       | Output language                          |
+| `-j, --json`       | boolean | —       | Structured output                        |
 
 ## API
 
