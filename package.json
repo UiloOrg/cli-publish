@@ -30,7 +30,7 @@
     "test:coverage": "vitest run --coverage --coverage.reportsDirectory=coverage --coverage.reporter=json-summary --coverage.reporter=text",
     "format:check": "prettier --check .",
     "ci": "uilo-ci",
-    "test:rules": "uilo-rules index --write && uilo-rules validate && uilo-rules check-rules && uilo-rules index --check && uilo-rules check"
+    "test:rules": "uilo-rules check"
   },
   "devDependencies": {
     "@vitest/coverage-v8": "^2.1.8",
@@ -41,8 +41,8 @@
     "tsup": "^8.3.5",
     "typescript": "^5.7.2",
     "vitest": "^2.1.8",
-    "@uilo/config": "^0.2.12",
-    "@uilo/cli-rules": "^0.2.0",
+    "@uilo/config": "^0.2.20",
+    "@uilo/cli-rules": "^0.3.0",
     "@uilo/cli-ci": "^0.1.0"
   },
   "simple-git-hooks": {
@@ -63,6 +63,6 @@
   "dependencies": {
     "commander": "^12.1.0",
     "@uilo/cli-i18n": "^0.1.0",
-    "@uilo/config": "^0.2.12"
+    "@uilo/config": "^0.2.20"
   }
 }
