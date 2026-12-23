@@ -2,8 +2,6 @@
 
 [English](https://github.com/UiloOrg/cli-publish/blob/main/README.md) | 简体中文
 
-> 自动生成，请修改包内 `content/zh-CN.md` 后运行 `pnpm docs:gen`。
-
 按版本规则生成变更日志、构建、发布包并打标签与提交。
 
 **何时使用**：需要发布 @uilo 包并同步版本、标签和变更记录时使用。

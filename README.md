@@ -2,8 +2,6 @@
 
 English | [简体中文](https://github.com/UiloOrg/cli-publish/blob/main/README.zh-CN.md)
 
-> Auto-generated. Edit `content/zh-CN.md` in this package, then run `pnpm docs:gen`.
-
 Runs the release flow: changelog, build, publish, tags and commits according to version rules.
 
 **When to use**：Use when releasing an @uilo package with version, tag and changelog updates.
