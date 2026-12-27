@@ -7,7 +7,6 @@
 **何时使用**：需要发布 @uilo 包并同步版本、标签和变更记录时使用。
 
 - 分类：命令行
-- 起始版本：0.1.2
 - 仓库：[UiloOrg/cli-publish](https://github.com/UiloOrg/cli-publish)
 - 文档：[uiloorg.github.io/cli/zh-CN/cli/cli-publish](https://uiloorg.github.io/cli/zh-CN/cli/cli-publish)
 
@@ -34,6 +33,20 @@ Uilo 包发布与版本管理
 | `-b, --bump`       | string  | —      | 版本递增类型 major \| minor \| patch |
 | `-l, --lang`       | string  | —      | 输出语言                             |
 | `-j, --json`       | boolean | —      | 结构化输出                           |
+
+## 使用
+
+在包目录预览发布流程：
+
+```bash
+pnpm exec uilo-release
+```
+
+执行版本递增、变更日志、构建、npm 发布、打标签与提交：
+
+```bash
+pnpm exec uilo-release --apply --bump patch
+```
 
 ## API
 

@@ -1,7 +1,7 @@
 {
   "name": "@uilo/cli-publish",
-  "version": "0.1.2",
-  "description": "Uilo 子应用发布与上传",
+  "version": "1.0.0",
+  "description": "Uilo child-app publishing and upload",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -41,9 +41,9 @@
     "tsup": "^8.3.5",
     "typescript": "^5.7.2",
     "vitest": "^2.1.8",
-    "@uilo/config": "^0.2.20",
-    "@uilo/cli-agents-md": "^0.4.3",
-    "@uilo/cli-ci": "^0.1.0"
+    "@uilo/config": "^1.0.0",
+    "@uilo/cli-agents-md": "^1.0.0",
+    "@uilo/cli-ci": "^1.0.0"
   },
   "simple-git-hooks": {
     "pre-commit": "pnpm exec lint-staged"
@@ -58,11 +58,12 @@
     "url": "https://github.com/UiloOrg/cli-publish.git"
   },
   "publishConfig": {
-    "access": "restricted"
+    "access": "public"
   },
   "dependencies": {
     "commander": "^12.1.0",
-    "@uilo/cli-i18n": "^0.1.0",
-    "@uilo/config": "^0.2.20"
-  }
+    "@uilo/cli-i18n": "^1.0.0",
+    "@uilo/config": "^1.0.0"
+  },
+  "license": "MIT"
 }

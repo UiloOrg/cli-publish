@@ -4,10 +4,9 @@ English | [简体中文](https://github.com/UiloOrg/cli-publish/blob/main/README
 
 Runs the release flow: changelog, build, publish, tags and commits according to version rules.
 
-**When to use**：Use when releasing an @uilo package with version, tag and changelog updates.
+**When to use**: Use when releasing an @uilo package with version, tag and changelog updates.
 
 - Category: CLI
-- Since: 0.1.2
 - Repository: [UiloOrg/cli-publish](https://github.com/UiloOrg/cli-publish)
 - Documentation: [uiloorg.github.io/cli/cli/cli-publish](https://uiloorg.github.io/cli/cli/cli-publish)
 
@@ -35,6 +34,20 @@ Uilo package release and versioning
 | `-l, --lang`       | string  | —       | Output language                          |
 | `-j, --json`       | boolean | —       | Structured output                        |
 
+## Usage
+
+Preview the release flow from a package directory:
+
+```bash
+pnpm exec uilo-release
+```
+
+Apply version bump, changelog, build, npm publish, tag and commit changes:
+
+```bash
+pnpm exec uilo-release --apply --bump patch
+```
+
 ## API
 
 ### Functions
@@ -49,7 +62,7 @@ publishApp(options: PublishOptions): Promise<PublishResult>
 | --------- | ---------------- | ------- | ----------- |
 | `options` | `PublishOptions` | —       | —           |
 
-**Returns**：`Promise<PublishResult>`
+**Returns**: `Promise<PublishResult>`
 
 ### Variables
 
