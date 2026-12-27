@@ -3,7 +3,15 @@
     "release": {
       "error": {
         "notUilo": "Not a @uilo package; cannot publish",
-        "unknownBump": "Unknown bump type: {type}"
+        "unknownBump": "Unknown bump type: {type}",
+        "badAccess": "Invalid publish access: {access}",
+        "loopbackRegistry": "Public publishing must not target a loopback registry: {registry}",
+        "badVersion": "Release version must be a formal semver version: {version}",
+        "stageMissing": "No staged record found for {name}@{version}",
+        "verifyFailed": "Post-publish verification failed: {name}@{version}",
+        "verifyMismatch": "Post-publish integrity mismatch: {name}@{version} (local {local} / remote {remote})",
+        "batchCycle": "Dependency cycle in batch release: {trail}",
+        "stageUsage": "Usage: uilo-release stage <list|publish|approve <stage-id>|reject <stage-id>> [options]"
       },
       "dryRunSuffix": " (dry-run)",
       "version": "Version: {from} -> {to}{suffix}",
@@ -21,7 +29,7 @@
       "runBuild": "pnpm build",
       "docsKit": "kit sync-readmes (aggregate)",
       "docsOther": "pnpm docs:gen",
-      "publishValue": "npm publish (current npm config, skipped if exists)",
+      "publishValue": "npm publish ({access} @ {registry}, verified after publish)",
       "commitValue": "CHANGELOG/README/package.json",
       "dryRunEnd": "================ dry-run finished (add --apply to execute) ================",
       "exists": "{name}@{version} already exists; skipped publishing",
@@ -31,13 +39,22 @@
       "help": {
         "description": "Uilo package release and versioning",
         "apply": "Execute the release (dry-run by default)",
-        "publish": "Skip npm publish",
+        "publish": "Skip npm stage publish",
         "tag": "Skip git tag",
         "commit": "Skip git commit",
         "bump": "Bump type: major | minor | patch",
         "lang": "Output language",
-        "json": "Structured output"
-      }
+        "json": "Structured output",
+        "registry": "npm registry (defaults to npm config)",
+        "access": "Override publishConfig.access (public | restricted)",
+        "otp": "npm 2FA OTP",
+        "batch": "Release multiple package directories in dependency order (comma separated)",
+        "stage": "Use npm stage publish (defaults to direct npm publish)"
+      },
+      "stageReject": "Reject stale staged record: {id} ({version})",
+      "stageApprove": "Approve staged record: {id}",
+      "verify": "Verify published version and integrity: {name}@{version}",
+      "publishStageValue": "npm stage publish ({access} @ {registry}, auto approve and verify)"
     }
   }
 }

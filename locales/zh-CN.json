@@ -3,7 +3,15 @@
     "release": {
       "error": {
         "notUilo": "不是 @uilo 包，无法发布",
-        "unknownBump": "未知 bump 类型：{type}"
+        "unknownBump": "未知 bump 类型：{type}",
+        "badAccess": "无效发布访问级别：{access}",
+        "loopbackRegistry": "公网发布禁止使用回环 registry：{registry}",
+        "badVersion": "待发布版本必须为正式版本：{version}",
+        "stageMissing": "未找到已暂存的 {name}@{version}",
+        "verifyFailed": "发布后校验失败：{name}@{version}",
+        "verifyMismatch": "发布后内容指纹不一致：{name}@{version}（本地 {local} / 远端 {remote}）",
+        "batchCycle": "批量发布依赖存在环：{trail}",
+        "stageUsage": "用法：uilo-release stage <list|publish|approve <stage-id>|reject <stage-id>> [options]"
       },
       "dryRunSuffix": "（dry-run）",
       "version": "版本：{from} -> {to}{suffix}",
@@ -21,7 +29,7 @@
       "runBuild": "pnpm build",
       "docsKit": "kit sync-readmes（聚合）",
       "docsOther": "pnpm docs:gen",
-      "publishValue": "npm publish（当前 npm 配置，已存在跳过）",
+      "publishValue": "npm publish（{access} @ {registry}，发布后校验）",
       "commitValue": "CHANGELOG/README/package.json",
       "dryRunEnd": "================ dry-run 结束（加 --apply 执行）================",
       "exists": "已存在 {name}@{version}，跳过发布",
@@ -31,13 +39,22 @@
       "help": {
         "description": "Uilo 包发布与版本管理",
         "apply": "执行发布（默认 dry-run）",
-        "publish": "跳过 npm publish",
+        "publish": "跳过 npm stage publish",
         "tag": "跳过 git tag",
         "commit": "跳过 git commit",
         "bump": "版本递增类型 major | minor | patch",
         "lang": "输出语言",
-        "json": "结构化输出"
-      }
+        "json": "结构化输出",
+        "registry": "npm registry（缺省读 npm 配置）",
+        "access": "覆盖 publishConfig.access（public | restricted）",
+        "otp": "npm 2FA OTP",
+        "batch": "按依赖拓扑顺序发布多个包目录（逗号分隔）",
+        "stage": "使用 npm stage publish（默认直接 npm publish）"
+      },
+      "stageReject": "拒绝旧暂存记录：{id}（{version}）",
+      "stageApprove": "批准暂存记录：{id}",
+      "verify": "校验公网版本与内容指纹：{name}@{version}",
+      "publishStageValue": "npm stage publish（{access} @ {registry}，自动批准并校验）"
     }
   }
 }

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, sep } from 'node:path';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -13,7 +14,8 @@ import {
 import { loadUiloConfig } from '@uilo/config/docs';
 import { Command } from 'commander';
 
-const packageRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
+const scriptPath = fileURLToPath(import.meta.url);
+const packageRoot = join(dirname(scriptPath), '..');
 const readConfig = () => {
   try {
     const loaded = loadUiloConfig(packageRoot);
@@ -23,16 +25,235 @@ const readConfig = () => {
   }
 };
 const cliConfig = readConfig();
-const argv = process.argv.slice(2);
+const rawArgs = process.argv.slice(2);
 const i18n = createCliI18n({
   messages: loadCliMessages([join(packageRoot, cliConfig.dir)], cliConfig.locales),
-  argv,
+  argv: rawArgs,
   available: cliConfig.locales,
   defaultLocale: cliConfig.defaultLocale,
   sourceLocale: cliConfig.sourceLocale,
 });
-const reporter = createCliReporter({ i18n, json: argv.includes('--json') });
+const reporter = createCliReporter({ i18n, json: rawArgs.includes('--json') });
 const t = (key, params) => i18n.format(key, params);
+
+const FORMAL_VERSION = /^\d+\.\d+\.\d+$/;
+const PUBLISH_ACCESS = new Set(['public', 'restricted']);
+const STAGE_ACTIONS = ['list', 'publish', 'approve', 'reject'];
+
+const out = (command, commandArgs, cwd = process.cwd()) => {
+  try {
+    return execFileSync(command, commandArgs, {
+      cwd,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+      timeout: 5 * 60 * 1000,
+    }).trim();
+  } catch {
+    return '';
+  }
+};
+
+const isLoopbackRegistry = (value) => {
+  try {
+    const host = new URL(value).hostname.replace(/^\[|\]$/g, '');
+    return ['localhost', '127.0.0.1', '::1', '0.0.0.0'].includes(host);
+  } catch {
+    return false;
+  }
+};
+
+const readPackage = (cwd) => {
+  const pkgPath = join(cwd, 'package.json');
+  return { pkgPath, pkg: JSON.parse(readFileSync(pkgPath, 'utf8')) };
+};
+
+const resolvePublishSettings = (pkg, overrides = {}, cwd = process.cwd()) => {
+  const access = overrides.access || pkg.publishConfig?.access || 'restricted';
+  if (!PUBLISH_ACCESS.has(access)) {
+    throw new Error(t('cli.release.error.badAccess', { access }));
+  }
+  const configured = overrides.registry
+    ? overrides.registry
+    : pkg.publishConfig?.registry ||
+      out('npm', ['config', 'get', 'registry'], cwd) ||
+      'https://registry.npmjs.org/';
+  const registry = String(configured).replace(/\/+$/, '');
+  if (access === 'public' && isLoopbackRegistry(registry)) {
+    throw new Error(t('cli.release.error.loopbackRegistry', { registry }));
+  }
+  return { access, registry };
+};
+
+const withRegistry = (args, registry) => [
+  ...args,
+  '--registry',
+  registry,
+  '--@uilo:registry=' + registry,
+];
+
+const listStaged = (name, registry, cwd = process.cwd()) => {
+  const raw = out('npm', withRegistry(['stage', 'list', name, '--json'], registry), cwd);
+  if (!raw) return [];
+  try {
+    const data = JSON.parse(raw);
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+};
+
+const packIntegrity = (cwd) => {
+  const dir = mkdtempSync(join(tmpdir(), 'uilo-release-'));
+  try {
+    const raw = execFileSync(
+      'npm',
+      ['pack', '--ignore-scripts', '--json', '--pack-destination', dir],
+      {
+        cwd,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+        timeout: 5 * 60 * 1000,
+      },
+    );
+    const [first] = JSON.parse(raw);
+    return { integrity: first?.integrity ?? '', shasum: first?.shasum ?? '' };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+};
+
+const verifyPublished = ({ name, version, registry, cwd }) => {
+  const fields = ['version', 'dist.integrity', 'dist.shasum', 'dist.tarball'];
+  const raw = out(
+    'npm',
+    withRegistry(['view', `${name}@${version}`, ...fields, '--json'], registry),
+    cwd,
+  );
+  if (!raw) throw new Error(t('cli.release.error.verifyFailed', { name, version }));
+  let info;
+  try {
+    info = JSON.parse(raw);
+  } catch {
+    throw new Error(t('cli.release.error.verifyFailed', { name, version }));
+  }
+  if (info.version !== version || !info['dist.tarball']) {
+    throw new Error(t('cli.release.error.verifyFailed', { name, version }));
+  }
+  const local = packIntegrity(cwd);
+  const remoteIntegrity = info['dist.integrity'] ?? '';
+  const remoteShasum = info['dist.shasum'] ?? '';
+  if (
+    (local.integrity && remoteIntegrity && local.integrity !== remoteIntegrity) ||
+    (!remoteIntegrity && local.shasum && remoteShasum && local.shasum !== remoteShasum)
+  ) {
+    throw new Error(
+      t('cli.release.error.verifyMismatch', {
+        name,
+        version,
+        local: local.integrity || local.shasum,
+        remote: remoteIntegrity || remoteShasum,
+      }),
+    );
+  }
+};
+
+const takeOption = (args, flag) => {
+  const rest = [];
+  let value = '';
+  for (let i = 0; i < args.length; i += 1) {
+    const item = args[i];
+    if (item === flag) {
+      value = args[i + 1] ?? '';
+      i += 1;
+      continue;
+    }
+    if (item.startsWith(`${flag}=`)) {
+      value = item.slice(flag.length + 1);
+      continue;
+    }
+    rest.push(item);
+  }
+  return { value, rest };
+};
+
+const resolveStageRegistry = (pkg, override, cwd) => {
+  const configured =
+    override ||
+    pkg?.publishConfig?.registry ||
+    out('npm', ['config', 'get', 'registry'], cwd) ||
+    'https://registry.npmjs.org/';
+  return String(configured).replace(/\/+$/, '');
+};
+
+const assertStagePublish = (pkg, access, registry) => {
+  if (!pkg) throw new Error(t('cli.release.error.notUilo'));
+  if (!PUBLISH_ACCESS.has(access)) {
+    throw new Error(t('cli.release.error.badAccess', { access }));
+  }
+  if (!FORMAL_VERSION.test(pkg.version)) {
+    throw new Error(t('cli.release.error.badVersion', { version: pkg.version }));
+  }
+  if (access === 'public' && isLoopbackRegistry(registry)) {
+    throw new Error(t('cli.release.error.loopbackRegistry', { registry }));
+  }
+};
+
+const runStageCommand = (args) => {
+  const action = args[0];
+  if (!STAGE_ACTIONS.includes(action)) {
+    console.error(t('cli.release.error.stageUsage'));
+    process.exitCode = 1;
+    return;
+  }
+  const cwd = process.cwd();
+  const pkg = existsSync(join(cwd, 'package.json')) ? readPackage(cwd).pkg : null;
+  const registryOpt = takeOption(args.slice(1), '--registry');
+  const accessOpt = takeOption(registryOpt.rest, '--access');
+  const registry = resolveStageRegistry(pkg, registryOpt.value, cwd);
+  const rest = accessOpt.rest;
+  if (action === 'publish') {
+    const access = accessOpt.value || pkg?.publishConfig?.access || 'restricted';
+    assertStagePublish(pkg, access, registry);
+    rest.push('--access', access);
+  } else if (
+    (action === 'approve' || action === 'reject') &&
+    (!rest[0] || rest[0].startsWith('-'))
+  ) {
+    throw new Error(t('cli.release.error.stageUsage'));
+  }
+  const npmArgs = withRegistry(['stage', action, ...rest], registry);
+  console.log(`$ npm ${npmArgs.join(' ')}`);
+  execFileSync('npm', npmArgs, { cwd, stdio: 'inherit', timeout: 30 * 60 * 1000 });
+};
+
+const sortBatchEntries = (entries) => {
+  const byName = new Map(entries.map((entry) => [entry.name, entry]));
+  const state = new Map();
+  const ordered = [];
+  const visit = (entry, trail) => {
+    const current = state.get(entry.name);
+    if (current === 'done') return;
+    if (current === 'visiting') {
+      throw new Error(
+        t('cli.release.error.batchCycle', { trail: [...trail, entry.name].join(' -> ') }),
+      );
+    }
+    state.set(entry.name, 'visiting');
+    for (const dep of entry.deps) {
+      if (dep === entry.name || !byName.has(dep)) continue;
+      visit(byName.get(dep), [...trail, entry.name]);
+    }
+    state.set(entry.name, 'done');
+    ordered.push(entry);
+  };
+  for (const entry of entries) visit(entry, []);
+  return ordered;
+};
+
+if (rawArgs[0] === 'stage') {
+  runStageCommand(rawArgs.slice(1));
+  process.exit(process.exitCode ?? 0);
+}
 
 const program = new Command();
 program
@@ -44,7 +265,12 @@ program
   .option('-C, --no-commit', t('cli.release.help.commit'))
   .option('-b, --bump <type>', t('cli.release.help.bump'))
   .option('-l, --lang <locale>', t('cli.release.help.lang'))
-  .option('-j, --json', t('cli.release.help.json'));
+  .option('-j, --json', t('cli.release.help.json'))
+  .option('--registry <url>', t('cli.release.help.registry'))
+  .option('--access <access>', t('cli.release.help.access'))
+  .option('--otp <otp>', t('cli.release.help.otp'))
+  .option('--stage', t('cli.release.help.stage'))
+  .option('--batch <dirs>', t('cli.release.help.batch'));
 program.parse();
 
 const opts = program.opts();
@@ -54,9 +280,36 @@ const noTag = opts.tag === false;
 const noCommit = opts.commit === false;
 const bump = opts.bump ?? '';
 
+if (opts.batch) {
+  const batch = takeOption(rawArgs, '--batch');
+  const dirs = String(batch.value)
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .map((item) => resolve(process.cwd(), item));
+  const entries = dirs.map((dir) => {
+    const { pkg } = readPackage(dir);
+    const deps = new Set([
+      ...Object.keys(pkg.dependencies ?? {}),
+      ...Object.keys(pkg.peerDependencies ?? {}),
+      ...Object.keys(pkg.optionalDependencies ?? {}),
+    ]);
+    return { dir, name: pkg.name, deps };
+  });
+  const forwarded = batch.rest;
+  for (const entry of sortBatchEntries(entries)) {
+    console.log(`$ uilo-release --batch ${entry.name}`);
+    execFileSync(process.execPath, [scriptPath, ...forwarded], {
+      cwd: entry.dir,
+      stdio: 'inherit',
+      timeout: 30 * 60 * 1000,
+    });
+  }
+  process.exit(0);
+}
+
 const cwd = process.cwd();
-const pkgPath = join(cwd, 'package.json');
-const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
+const { pkgPath, pkg } = readPackage(cwd);
 const name = pkg.name;
 if (!name?.startsWith('@uilo/')) throw new Error(t('cli.release.error.notUilo'));
 
@@ -70,6 +323,10 @@ if (bump) {
 }
 const tag = `${name}@${version}`;
 
+const settings = resolvePublishSettings(pkg, { access: opts.access, registry: opts.registry }, cwd);
+const registryFlags = ['--registry', settings.registry, '--@uilo:registry=' + settings.registry];
+const otpFlags = opts.otp ? ['--otp', opts.otp] : [];
+
 const run = (command, commandArgs, cwdOverride) => {
   console.log(`$ ${command} ${commandArgs.join(' ')}`);
   if (apply) {
@@ -78,17 +335,6 @@ const run = (command, commandArgs, cwdOverride) => {
       stdio: 'inherit',
       timeout: 30 * 60 * 1000,
     });
-  }
-};
-const out = (command, commandArgs) => {
-  try {
-    return execFileSync(command, commandArgs, {
-      cwd,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim();
-  } catch {
-    return '';
   }
 };
 const has = (script) => typeof pkg.scripts?.[script] === 'string';
@@ -122,7 +368,12 @@ reporter.info('cli.release.docs', {
       : t('cli.release.none'),
 });
 reporter.info('cli.release.publish', {
-  value: noPublish ? t('cli.release.skip') : t('cli.release.publishValue'),
+  value: noPublish
+    ? t('cli.release.skip')
+    : t(opts.stage ? 'cli.release.publishStageValue' : 'cli.release.publishValue', {
+        access: settings.access,
+        registry: settings.registry,
+      }),
 });
 reporter.info('cli.release.tag', { value: noTag ? t('cli.release.skip') : tag });
 reporter.info('cli.release.commit', {
@@ -140,10 +391,40 @@ if (has('changelog')) run('pnpm', ['run', 'changelog']);
 if (has('build')) run('pnpm', ['run', 'build']);
 
 if (!noPublish) {
-  if (out('npm', ['view', `${name}@${version}`, 'version'])) {
+  if (!FORMAL_VERSION.test(version)) {
+    throw new Error(t('cli.release.error.badVersion', { version }));
+  }
+  if (out('npm', withRegistry(['view', `${name}@${version}`, 'version'], settings.registry))) {
     reporter.info('cli.release.exists', { name, version });
+  } else if (opts.stage) {
+    for (const item of listStaged(name, settings.registry)) {
+      if (!item?.id || item.packageName !== name) continue;
+      reporter.info('cli.release.stageReject', { id: item.id, version: item.version });
+      run('npm', ['stage', 'reject', item.id, ...registryFlags, ...otpFlags]);
+    }
+    run('npm', [
+      'stage',
+      'publish',
+      '--access',
+      settings.access,
+      '--tag',
+      'latest',
+      ...registryFlags,
+    ]);
+    const staged = listStaged(name, settings.registry).filter(
+      (item) => item?.packageName === name && item.version === version,
+    );
+    if (staged.length !== 1) {
+      throw new Error(t('cli.release.error.stageMissing', { name, version }));
+    }
+    reporter.info('cli.release.stageApprove', { id: staged[0].id });
+    run('npm', ['stage', 'approve', staged[0].id, ...registryFlags, ...otpFlags]);
+    reporter.info('cli.release.verify', { name, version });
+    verifyPublished({ name, version, registry: settings.registry, cwd });
   } else {
-    run('npm', ['publish', '--access', 'restricted']);
+    run('npm', withRegistry(['publish', '--access', settings.access], settings.registry));
+    reporter.info('cli.release.verify', { name, version });
+    verifyPublished({ name, version, registry: settings.registry, cwd });
   }
 }
 
@@ -158,11 +439,11 @@ if (!noTag) {
 if (kitRoot) {
   const parts = relative(kitRoot, cwd).split(sep);
   const category = parts[1];
-  const name = parts[2];
-  if (category && name && existsSync(join(kitRoot, 'scripts', 'docs-package.mjs'))) {
+  const subName = parts[2];
+  if (category && subName && existsSync(join(kitRoot, 'scripts', 'docs-package.mjs'))) {
     run(
       process.execPath,
-      [join(kitRoot, 'scripts', 'docs-package.mjs'), '--only', `${category}/${name}`],
+      [join(kitRoot, 'scripts', 'docs-package.mjs'), '--only', `${category}/${subName}`],
       kitRoot,
     );
   } else if (has('docs:gen')) {
