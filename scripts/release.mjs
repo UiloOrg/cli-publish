@@ -414,7 +414,11 @@ reporter.info('cli.release.changelog', {
       : t('cli.release.skipNoScript'),
 });
 reporter.info('cli.release.build', {
-  value: noBuild ? t('cli.release.skip') : has('build') ? t('cli.release.runBuild') : t('cli.release.none'),
+  value: noBuild
+    ? t('cli.release.skip')
+    : has('build')
+      ? t('cli.release.runBuild')
+      : t('cli.release.none'),
 });
 reporter.info('cli.release.docs', {
   value: noDocs
