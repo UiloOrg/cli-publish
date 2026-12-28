@@ -1,6 +1,6 @@
 {
   "name": "@uilo/cli-publish",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Uilo child-app publishing and upload",
   "type": "module",
   "main": "./dist/index.js",
