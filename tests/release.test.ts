@@ -187,6 +187,25 @@ describe('uilo-release', () => {
     expect(log).toContain('--@uilo:registry=https://registry.npmjs.org');
   });
 
+  it('defers post-publish verification when requested', () => {
+    const ctx = setup();
+    active.push(ctx.dir);
+    const result = ctx.run([
+      '--apply',
+      '--bump',
+      'minor',
+      '--no-tag',
+      '--no-commit',
+      '--no-docs',
+      '--defer-verify',
+      '--registry',
+      'https://registry.npmjs.org',
+    ]);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('Publish submitted; verify later in batch');
+    expect(ctx.readLog()).not.toContain('view @uilo/demo@1.1.0 version dist.integrity');
+  });
+
   it('skips docs generation with --no-docs in dry run', () => {
     const ctx = setup();
     active.push(ctx.dir);

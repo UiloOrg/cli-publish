@@ -122,39 +122,49 @@ const packIntegrity = (cwd) => {
   }
 };
 
-const verifyPublished = ({ name, version, registry, cwd }) => {
+const delay = (ms) => new Promise((resolveTimer) => setTimeout(resolveTimer, ms));
+
+const publishedInfo = (name, version, registry, cwd) => {
   const fields = ['version', 'dist.integrity', 'dist.shasum', 'dist.tarball'];
   const raw = out(
     'npm',
     withRegistry(['view', `${name}@${version}`, ...fields, '--json'], registry),
     cwd,
   );
-  if (!raw) throw new Error(t('cli.release.error.verifyFailed', { name, version }));
-  let info;
+  if (!raw) return null;
   try {
-    info = JSON.parse(raw);
+    const info = JSON.parse(raw);
+    return info.version === version && info['dist.tarball'] ? info : null;
   } catch {
-    throw new Error(t('cli.release.error.verifyFailed', { name, version }));
+    return null;
   }
-  if (info.version !== version || !info['dist.tarball']) {
-    throw new Error(t('cli.release.error.verifyFailed', { name, version }));
-  }
-  const local = packIntegrity(cwd);
+};
+
+const infoMatchesLocal = (info, local) => {
   const remoteIntegrity = info['dist.integrity'] ?? '';
   const remoteShasum = info['dist.shasum'] ?? '';
-  if (
-    (local.integrity && remoteIntegrity && local.integrity !== remoteIntegrity) ||
-    (!remoteIntegrity && local.shasum && remoteShasum && local.shasum !== remoteShasum)
-  ) {
-    throw new Error(
-      t('cli.release.error.verifyMismatch', {
+  if (remoteIntegrity) return !local.integrity || local.integrity === remoteIntegrity;
+  return !(local.shasum && remoteShasum && local.shasum !== remoteShasum);
+};
+
+const verifyPublished = async ({ name, version, registry, cwd }) => {
+  const deadline = Date.now() + 300_000;
+  const local = packIntegrity(cwd);
+  let lastIssue = t('cli.release.error.verifyFailed', { name, version });
+  while (Date.now() < deadline) {
+    const info = publishedInfo(name, version, registry, cwd);
+    if (info && infoMatchesLocal(info, local)) return;
+    if (info) {
+      lastIssue = t('cli.release.error.verifyMismatch', {
         name,
         version,
         local: local.integrity || local.shasum,
-        remote: remoteIntegrity || remoteShasum,
-      }),
-    );
+        remote: info['dist.integrity'] || info['dist.shasum'],
+      });
+    }
+    await delay(3000);
   }
+  throw new Error(lastIssue);
 };
 
 const takeOption = (args, flag) => {
@@ -255,6 +265,38 @@ if (rawArgs[0] === 'stage') {
   process.exit(process.exitCode ?? 0);
 }
 
+const verifyBatchEntry = async (entry, opts) => {
+  const { pkg: entryPkg } = readPackage(entry.dir);
+  const entrySettings = resolvePublishSettings(
+    entryPkg,
+    { access: opts.access, registry: opts.registry },
+    entry.dir,
+  );
+  try {
+    await verifyPublished({
+      name: entryPkg.name,
+      version: entryPkg.version,
+      registry: entrySettings.registry,
+      cwd: entry.dir,
+    });
+    console.log(`Verified ${entryPkg.name}@${entryPkg.version}`);
+    return '';
+  } catch (error) {
+    return `${entryPkg.name}@${entryPkg.version}: ${error.message}`;
+  }
+};
+
+const verifyBatch = async (ordered, opts) => {
+  const failures = [];
+  for (const entry of ordered) {
+    const failure = await verifyBatchEntry(entry, opts);
+    if (failure) failures.push(failure);
+  }
+  if (failures.length) {
+    throw new Error(`Batch verification failed:\n${failures.join('\n')}`);
+  }
+};
+
 const program = new Command();
 program
   .name('uilo-release')
@@ -270,6 +312,7 @@ program
   .option('--access <access>', t('cli.release.help.access'))
   .option('--otp <otp>', t('cli.release.help.otp'))
   .option('--stage', t('cli.release.help.stage'))
+  .option('--defer-verify', t('cli.release.help.deferVerify'))
   .option('--no-docs', t('cli.release.help.noDocs'))
   .option('--batch <dirs>', t('cli.release.help.batch'));
 program.parse();
@@ -280,6 +323,7 @@ const noPublish = opts.publish === false;
 const noTag = opts.tag === false;
 const noCommit = opts.commit === false;
 const noDocs = opts.docs === false;
+const deferVerify = Boolean(opts.deferVerify);
 const bump = opts.bump ?? '';
 
 if (opts.batch) {
@@ -298,8 +342,9 @@ if (opts.batch) {
     ]);
     return { dir, name: pkg.name, deps };
   });
-  const forwarded = batch.rest;
-  for (const entry of sortBatchEntries(entries)) {
+  const forwarded = [...batch.rest, '--defer-verify'];
+  const ordered = sortBatchEntries(entries);
+  for (const entry of ordered) {
     console.log(`$ uilo-release --batch ${entry.name}`);
     execFileSync(process.execPath, [scriptPath, ...forwarded], {
       cwd: entry.dir,
@@ -307,6 +352,7 @@ if (opts.batch) {
       timeout: 30 * 60 * 1000,
     });
   }
+  if (apply && opts.publish !== false) await verifyBatch(ordered, opts);
   process.exit(0);
 }
 
@@ -423,12 +469,18 @@ if (!noPublish) {
     }
     reporter.info('cli.release.stageApprove', { id: staged[0].id });
     run('npm', ['stage', 'approve', staged[0].id, ...registryFlags, ...otpFlags]);
-    reporter.info('cli.release.verify', { name, version });
-    verifyPublished({ name, version, registry: settings.registry, cwd });
+    if (deferVerify) reporter.info('cli.release.publishPending', { name, version });
+    else {
+      reporter.info('cli.release.verify', { name, version });
+      await verifyPublished({ name, version, registry: settings.registry, cwd });
+    }
   } else {
     run('npm', withRegistry(['publish', '--access', settings.access], settings.registry));
-    reporter.info('cli.release.verify', { name, version });
-    verifyPublished({ name, version, registry: settings.registry, cwd });
+    if (deferVerify) reporter.info('cli.release.publishPending', { name, version });
+    else {
+      reporter.info('cli.release.verify', { name, version });
+      await verifyPublished({ name, version, registry: settings.registry, cwd });
+    }
   }
 }
 

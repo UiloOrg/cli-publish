@@ -50,12 +50,14 @@
         "otp": "npm 2FA OTP",
         "batch": "Release multiple package directories in dependency order (comma separated)",
         "stage": "Use npm stage publish (defaults to direct npm publish)",
-        "noDocs": "Skip docs generation"
+        "noDocs": "Skip docs generation",
+        "deferVerify": "Publish submitted; verify later in batch"
       },
       "stageReject": "Reject stale staged record: {id} ({version})",
       "stageApprove": "Approve staged record: {id}",
       "verify": "Verify published version and integrity: {name}@{version}",
-      "publishStageValue": "npm stage publish ({access} @ {registry}, auto approve and verify)"
+      "publishStageValue": "npm stage publish ({access} @ {registry}, auto approve and verify)",
+      "publishPending": "Publish submitted; verify later in batch: {name}@{version}"
     }
   }
 }
