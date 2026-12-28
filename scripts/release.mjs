@@ -314,6 +314,8 @@ program
   .option('--stage', t('cli.release.help.stage'))
   .option('--defer-verify', t('cli.release.help.deferVerify'))
   .option('--no-docs', t('cli.release.help.noDocs'))
+  .option('--no-build', t('cli.release.help.noBuild'))
+  .option('--no-changelog', t('cli.release.help.noChangelog'))
   .option('--batch <dirs>', t('cli.release.help.batch'));
 program.parse();
 
@@ -323,6 +325,8 @@ const noPublish = opts.publish === false;
 const noTag = opts.tag === false;
 const noCommit = opts.commit === false;
 const noDocs = opts.docs === false;
+const noBuild = opts.build === false;
+const noChangelog = opts.changelog === false;
 const deferVerify = Boolean(opts.deferVerify);
 const bump = opts.bump ?? '';
 
@@ -403,10 +407,14 @@ reporter.info('cli.release.version', {
   suffix: apply ? '' : t('cli.release.dryRunSuffix'),
 });
 reporter.info('cli.release.changelog', {
-  value: has('changelog') ? t('cli.release.runChangelog') : t('cli.release.skipNoScript'),
+  value: noChangelog
+    ? t('cli.release.skip')
+    : has('changelog')
+      ? t('cli.release.runChangelog')
+      : t('cli.release.skipNoScript'),
 });
 reporter.info('cli.release.build', {
-  value: has('build') ? t('cli.release.runBuild') : t('cli.release.none'),
+  value: noBuild ? t('cli.release.skip') : has('build') ? t('cli.release.runBuild') : t('cli.release.none'),
 });
 reporter.info('cli.release.docs', {
   value: noDocs
@@ -437,8 +445,8 @@ if (!apply) {
 
 pkg.version = version;
 writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`);
-if (has('changelog')) run('pnpm', ['run', 'changelog']);
-if (has('build')) run('pnpm', ['run', 'build']);
+if (!noChangelog && has('changelog')) run('pnpm', ['run', 'changelog']);
+if (!noBuild && has('build')) run('pnpm', ['run', 'build']);
 
 if (!noPublish) {
   if (!FORMAL_VERSION.test(version)) {

@@ -214,6 +214,19 @@ describe('uilo-release', () => {
     expect(result.stdout).toContain('Docs: skipped');
   });
 
+  it('skips changelog and build with --no-changelog/--no-build in dry run', () => {
+    const ctx = setup({
+      name: '@uilo/demo',
+      version: '1.0.0',
+      scripts: { build: 'echo build', changelog: 'echo changelog' },
+    });
+    active.push(ctx.dir);
+    const result = ctx.run(['--no-build', '--no-changelog']);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('changelog: skipped');
+    expect(result.stdout).toContain('build: skipped');
+  });
+
   it('orders batch releases by dependency topology', () => {
     const ctx = setup();
     active.push(ctx.dir);

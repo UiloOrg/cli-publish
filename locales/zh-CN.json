@@ -51,6 +51,8 @@
         "batch": "按依赖拓扑顺序发布多个包目录（逗号分隔）",
         "stage": "使用 npm stage publish（默认直接 npm publish）",
         "noDocs": "跳过文档生成",
+        "noBuild": "跳过构建",
+        "noChangelog": "跳过变更日志生成",
         "deferVerify": "发布已提交，稍后批量校验"
       },
       "stageReject": "拒绝旧暂存记录：{id}（{version}）",

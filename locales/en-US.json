@@ -51,6 +51,8 @@
         "batch": "Release multiple package directories in dependency order (comma separated)",
         "stage": "Use npm stage publish (defaults to direct npm publish)",
         "noDocs": "Skip docs generation",
+        "noBuild": "Skip build",
+        "noChangelog": "Skip changelog generation",
         "deferVerify": "Publish submitted; verify later in batch"
       },
       "stageReject": "Reject stale staged record: {id} ({version})",
