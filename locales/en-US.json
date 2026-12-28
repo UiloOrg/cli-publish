@@ -49,7 +49,8 @@
         "access": "Override publishConfig.access (public | restricted)",
         "otp": "npm 2FA OTP",
         "batch": "Release multiple package directories in dependency order (comma separated)",
-        "stage": "Use npm stage publish (defaults to direct npm publish)"
+        "stage": "Use npm stage publish (defaults to direct npm publish)",
+        "noDocs": "Skip docs generation"
       },
       "stageReject": "Reject stale staged record: {id} ({version})",
       "stageApprove": "Approve staged record: {id}",

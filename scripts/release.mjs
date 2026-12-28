@@ -270,6 +270,7 @@ program
   .option('--access <access>', t('cli.release.help.access'))
   .option('--otp <otp>', t('cli.release.help.otp'))
   .option('--stage', t('cli.release.help.stage'))
+  .option('--no-docs', t('cli.release.help.noDocs'))
   .option('--batch <dirs>', t('cli.release.help.batch'));
 program.parse();
 
@@ -278,6 +279,7 @@ const apply = Boolean(opts.apply);
 const noPublish = opts.publish === false;
 const noTag = opts.tag === false;
 const noCommit = opts.commit === false;
+const noDocs = opts.docs === false;
 const bump = opts.bump ?? '';
 
 if (opts.batch) {
@@ -361,11 +363,13 @@ reporter.info('cli.release.build', {
   value: has('build') ? t('cli.release.runBuild') : t('cli.release.none'),
 });
 reporter.info('cli.release.docs', {
-  value: kitRoot
-    ? t('cli.release.docsKit')
-    : has('docs:gen')
-      ? t('cli.release.docsOther')
-      : t('cli.release.none'),
+  value: noDocs
+    ? t('cli.release.skip')
+    : kitRoot
+      ? t('cli.release.docsKit')
+      : has('docs:gen')
+        ? t('cli.release.docsOther')
+        : t('cli.release.none'),
 });
 reporter.info('cli.release.publish', {
   value: noPublish
@@ -436,7 +440,7 @@ if (!noTag) {
   }
 }
 
-if (kitRoot) {
+if (!noDocs && kitRoot) {
   const parts = relative(kitRoot, cwd).split(sep);
   const category = parts[1];
   const subName = parts[2];
@@ -449,7 +453,7 @@ if (kitRoot) {
   } else if (has('docs:gen')) {
     run('pnpm', ['run', 'docs:gen']);
   }
-} else if (has('docs:gen')) {
+} else if (!noDocs && has('docs:gen')) {
   run('pnpm', ['run', 'docs:gen']);
 }
 

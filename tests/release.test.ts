@@ -187,6 +187,14 @@ describe('uilo-release', () => {
     expect(log).toContain('--@uilo:registry=https://registry.npmjs.org');
   });
 
+  it('skips docs generation with --no-docs in dry run', () => {
+    const ctx = setup();
+    active.push(ctx.dir);
+    const result = ctx.run(['--no-docs']);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('Docs: skipped');
+  });
+
   it('orders batch releases by dependency topology', () => {
     const ctx = setup();
     active.push(ctx.dir);

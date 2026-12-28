@@ -49,7 +49,8 @@
         "access": "覆盖 publishConfig.access（public | restricted）",
         "otp": "npm 2FA OTP",
         "batch": "按依赖拓扑顺序发布多个包目录（逗号分隔）",
-        "stage": "使用 npm stage publish（默认直接 npm publish）"
+        "stage": "使用 npm stage publish（默认直接 npm publish）",
+        "noDocs": "跳过文档生成"
       },
       "stageReject": "拒绝旧暂存记录：{id}（{version}）",
       "stageApprove": "批准暂存记录：{id}",
