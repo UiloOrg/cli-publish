@@ -306,6 +306,7 @@ program
   .option('-T, --no-tag', t('cli.release.help.tag'))
   .option('-C, --no-commit', t('cli.release.help.commit'))
   .option('-b, --bump <type>', t('cli.release.help.bump'))
+  .option('--reason <text>', 'Reason for non-patch version bump')
   .option('-l, --lang <locale>', t('cli.release.help.lang'))
   .option('-j, --json', t('cli.release.help.json'))
   .option('--registry <url>', t('cli.release.help.registry'))
@@ -447,10 +448,63 @@ if (!apply) {
   process.exit(0);
 }
 
+if (bump === 'minor' || bump === 'major') {
+  if (!opts.reason) {
+    throw new Error('Non-patch releases require --reason <text> describing the change rationale.');
+  }
+}
 pkg.version = version;
 writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`);
 if (!noChangelog && has('changelog')) run('pnpm', ['run', 'changelog']);
 if (!noBuild && has('build')) run('pnpm', ['run', 'build']);
+
+if (!noDocs && kitRoot) {
+  const parts = relative(kitRoot, cwd).split(sep);
+  const category = parts[1];
+  const subName = parts[2];
+  if (category && subName && existsSync(join(kitRoot, 'scripts', 'docs-package.mjs'))) {
+    run(
+      process.execPath,
+      [join(kitRoot, 'scripts', 'docs-package.mjs'), '--only', `${category}/${subName}`],
+      kitRoot,
+    );
+  } else if (has('docs:gen')) {
+    run('pnpm', ['run', 'docs:gen']);
+  }
+} else if (!noDocs && has('docs:gen')) {
+  run('pnpm', ['run', 'docs:gen']);
+}
+
+if (!noCommit) {
+  const files = [
+    'package.json',
+    'CHANGELOG.md',
+    'CHANGELOG.zh-CN.md',
+    'README.md',
+    'README.zh-CN.md',
+    'changelog.zh-CN.config.mjs',
+  ].filter((file) => existsSync(join(cwd, file)));
+  run('git', ['add', ...files]);
+  if (out('git', ['diff', '--cached', '--name-only'])) {
+    const message = [`chore(release): ${tag}`];
+    if (bump === 'minor' || bump === 'major') message.push('', `Reason: ${opts.reason}`);
+    run('git', ['commit', '--no-verify', '-m', message.join('\n')]);
+  } else {
+    reporter.info('cli.release.noChanges');
+  }
+}
+
+if (!noTag) {
+  if (out('git', ['tag', '--list', tag])) {
+    reporter.info('cli.release.tagExists', { tag });
+  } else {
+    const message = [
+      tag,
+      ...(bump === 'minor' || bump === 'major' ? ['', `Reason: ${opts.reason}`] : []),
+    ].join('\n');
+    run('git', ['tag', '-a', tag, '-m', message]);
+  }
+}
 
 if (!noPublish) {
   if (!FORMAL_VERSION.test(version)) {
@@ -493,48 +547,6 @@ if (!noPublish) {
       reporter.info('cli.release.verify', { name, version });
       await verifyPublished({ name, version, registry: settings.registry, cwd });
     }
-  }
-}
-
-if (!noTag) {
-  if (out('git', ['tag', '--list', tag])) {
-    reporter.info('cli.release.tagExists', { tag });
-  } else {
-    run('git', ['tag', '-a', tag, '-m', tag]);
-  }
-}
-
-if (!noDocs && kitRoot) {
-  const parts = relative(kitRoot, cwd).split(sep);
-  const category = parts[1];
-  const subName = parts[2];
-  if (category && subName && existsSync(join(kitRoot, 'scripts', 'docs-package.mjs'))) {
-    run(
-      process.execPath,
-      [join(kitRoot, 'scripts', 'docs-package.mjs'), '--only', `${category}/${subName}`],
-      kitRoot,
-    );
-  } else if (has('docs:gen')) {
-    run('pnpm', ['run', 'docs:gen']);
-  }
-} else if (!noDocs && has('docs:gen')) {
-  run('pnpm', ['run', 'docs:gen']);
-}
-
-if (!noCommit) {
-  const files = [
-    'package.json',
-    'CHANGELOG.md',
-    'CHANGELOG.zh-CN.md',
-    'README.md',
-    'README.zh-CN.md',
-    'changelog.zh-CN.config.mjs',
-  ].filter((file) => existsSync(join(cwd, file)));
-  run('git', ['add', ...files]);
-  if (out('git', ['diff', '--cached', '--name-only'])) {
-    run('git', ['commit', '--no-verify', '-m', `chore(release): ${tag}`]);
-  } else {
-    reporter.info('cli.release.noChanges');
   }
 }
 
