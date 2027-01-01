@@ -16,6 +16,34 @@ Runs the release flow: changelog, build, publish, tags and commits according to 
 pnpm add @uilo/cli-publish
 ```
 
+## Usage
+
+```bash
+pnpm exec uilo-release
+pnpm exec uilo-release plan
+```
+
+Prepare release files for a release PR:
+
+```bash
+pnpm exec uilo-release prepare-pr --bump minor --reason "describe the new capability"
+```
+
+Run the prepublish guard before publishing and verify the public registry after publishing:
+
+```bash
+pnpm exec uilo-release prepublish-guard
+pnpm exec uilo-release verify
+```
+
+Apply a version bump, build, publish, tag and commit locally when needed:
+
+```bash
+pnpm exec uilo-release --apply --bump patch
+```
+
+The package also exposes `publish:internal` for the local restricted registry and `audit:published-docs` for checking published documentation language residue.
+
 ## Commands
 
 ### `uilo-release`
@@ -24,29 +52,25 @@ Uilo package release and versioning
 
 **Usage**: `uilo-release [options]`
 
-| Options            | Type    | Default | Description                              |
-| ------------------ | ------- | ------- | ---------------------------------------- |
-| `-a, --apply`      | boolean | —       | Execute the release (dry-run by default) |
-| `-P, --no-publish` | boolean | —       | Skip npm publish                         |
-| `-T, --no-tag`     | boolean | —       | Skip git tag                             |
-| `-C, --no-commit`  | boolean | —       | Skip git commit                          |
-| `-b, --bump`       | string  | —       | Bump type: major \| minor \| patch       |
-| `-l, --lang`       | string  | —       | Output language                          |
-| `-j, --json`       | boolean | —       | Structured output                        |
-
-## Usage
-
-Preview the release flow from a package directory:
-
-```bash
-pnpm exec uilo-release
-```
-
-Apply version bump, changelog, build, npm publish, tag and commit changes:
-
-```bash
-pnpm exec uilo-release --apply --bump patch
-```
+| Options            | Type    | Default | Description                                                                |
+| ------------------ | ------- | ------- | -------------------------------------------------------------------------- |
+| `-a, --apply`      | boolean | —       | Execute the release (dry-run by default)                                   |
+| `-P, --no-publish` | boolean | —       | Skip npm stage publish                                                     |
+| `-T, --no-tag`     | boolean | —       | Skip git tag                                                               |
+| `-C, --no-commit`  | boolean | —       | Skip git commit                                                            |
+| `-b, --bump`       | string  | —       | Bump type: major \| minor \| patch                                         |
+| `--reason`         | string  | —       | Reason for non-patch version bump                                          |
+| `-l, --lang`       | string  | —       | Output language                                                            |
+| `-j, --json`       | boolean | —       | Structured output                                                          |
+| `--registry`       | string  | —       | npm registry (defaults to npm config)                                      |
+| `--access`         | string  | —       | Override publishConfig.access (public \| restricted)                       |
+| `--otp`            | string  | —       | npm 2FA OTP                                                                |
+| `--stage`          | boolean | —       | Use npm stage publish (defaults to direct npm publish)                     |
+| `--defer-verify`   | boolean | —       | Publish submitted; verify later in batch                                   |
+| `--no-docs`        | boolean | —       | Skip docs generation                                                       |
+| `--no-build`       | boolean | —       | Skip build                                                                 |
+| `--no-changelog`   | boolean | —       | Skip changelog generation                                                  |
+| `--batch`          | string  | —       | Release multiple package directories in dependency order (comma separated) |
 
 ## API
 

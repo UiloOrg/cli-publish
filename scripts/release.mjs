@@ -25,7 +25,7 @@ const readConfig = () => {
   }
 };
 const cliConfig = readConfig();
-const rawArgs = process.argv.slice(2);
+let rawArgs = process.argv.slice(2);
 const i18n = createCliI18n({
   messages: loadCliMessages([join(packageRoot, cliConfig.dir)], cliConfig.locales),
   argv: rawArgs,
@@ -260,6 +260,208 @@ const sortBatchEntries = (entries) => {
   return ordered;
 };
 
+const packageMetadataErrors = (pkg, cwd) => {
+  const errors = [];
+  if (!pkg.name?.startsWith('@uilo/')) errors.push('package name must start with @uilo/');
+  if (!FORMAL_VERSION.test(pkg.version || '')) errors.push(`invalid version: ${pkg.version}`);
+  if (pkg.private === true) errors.push('private packages cannot be published to npm');
+  if (!PUBLISH_ACCESS.has(pkg.publishConfig?.access)) {
+    errors.push('publishConfig.access must be public or restricted');
+  }
+  if (!Array.isArray(pkg.files) || pkg.files.length === 0) {
+    errors.push('package.json files must list published files');
+  }
+  const changelogFile = join(cwd, 'CHANGELOG.md');
+  if (existsSync(changelogFile) && !readFileSync(changelogFile, 'utf8').includes(pkg.version)) {
+    errors.push(`CHANGELOG.md does not mention version ${pkg.version}`);
+  }
+  return errors;
+};
+
+const gitReleaseStateErrors = (pkg, cwd) => {
+  const errors = [];
+  if (!out('git', ['rev-parse', '--is-inside-work-tree'], cwd)) return errors;
+  if (out('git', ['status', '--porcelain'], cwd)) errors.push('git working tree is not clean');
+  const head = out('git', ['rev-parse', 'HEAD'], cwd);
+  const candidates = [`${pkg.name}@${pkg.version}`, `v${pkg.version}`];
+  const tag = candidates.find((item) => out('git', ['rev-list', '-n', '1', item], cwd));
+  if (!tag) {
+    errors.push(`missing release tag (${candidates.join(' or ')})`);
+  } else if (out('git', ['rev-list', '-n', '1', tag], cwd) !== head) {
+    errors.push(`release tag ${tag} does not point to HEAD`);
+  }
+  return errors;
+};
+
+const runPrepublishGuard = () => {
+  const cwd = process.cwd();
+  const { pkg } = readPackage(cwd);
+  const errors = [...packageMetadataErrors(pkg, cwd), ...gitReleaseStateErrors(pkg, cwd)];
+  if (errors.length) {
+    for (const error of errors) console.error(`prepublish-guard: ${error}`);
+    process.exitCode = 1;
+    return;
+  }
+  console.log(`prepublish-guard passed: ${pkg.name}@${pkg.version}`);
+};
+
+const bumpRank = { patch: 1, minor: 2, major: 3 };
+const higherBump = (current, candidate) =>
+  bumpRank[candidate] > (bumpRank[current] || 0) ? candidate : current;
+
+const bumpFromLabels = (labels) => {
+  let bump = '';
+  for (const label of labels) {
+    const match = /^release:(major|minor|patch)$/.exec(label);
+    if (match) bump = higherBump(bump, match[1]);
+  }
+  return bump;
+};
+
+const bumpFromCommits = (commitMessages) => {
+  let bump = '';
+  const types = [];
+  for (const message of commitMessages) {
+    const subject = String(message).split(/\r?\n/, 1)[0] ?? '';
+    if (/\bBREAKING[ -]?CHANGE\b|^[a-z]+(?:\([^)]*\))?!:/i.test(message)) {
+      bump = higherBump(bump, 'major');
+    }
+    const type = /^([a-z]+)(?:\([^)]*\))?!?:/i.exec(subject)?.[1]?.toLowerCase();
+    if (type) types.push(type);
+    if (type === 'feat') bump = higherBump(bump, 'minor');
+    if (['fix', 'perf', 'refactor'].includes(type)) bump = higherBump(bump, 'patch');
+  }
+  return { bump, types };
+};
+
+const pickBump = (labels, commitMessages) => {
+  const labelBump = bumpFromLabels(labels);
+  const commitResult = bumpFromCommits(commitMessages);
+  return {
+    bump: higherBump(commitResult.bump, labelBump),
+    types: commitResult.types,
+  };
+};
+
+const isRuntimeChange = (file) =>
+  /(^|\/)(src|lib|bin|dist)\//.test(file) ||
+  /(^|\/)(package\.json|vite\.config\.[cm]?[jt]s|tsconfig[^/]*\.json|Cargo\.toml)$/.test(file);
+
+const nextVersionFor = (version, bump) => {
+  const [major, minor, patch] = String(version).split('.').map(Number);
+  if (bump === 'major') return `${major + 1}.0.0`;
+  if (bump === 'minor') return `${major}.${minor + 1}.0`;
+  return `${major}.${minor}.${patch + 1}`;
+};
+
+const readPlanContext = (args, cwd) => {
+  const labelsOpt = takeOption(args, '--labels');
+  const reasonOpt = takeOption(args, '--reason');
+  const baseOpt = takeOption(args, '--from');
+  const labels = (labelsOpt.value || process.env.UILO_PR_LABELS || '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+  const reason = (reasonOpt.value || process.env.UILO_RELEASE_REASON || '').trim();
+  const isGit = Boolean(out('git', ['rev-parse', '--is-inside-work-tree'], cwd));
+  const baseTag =
+    baseOpt.value || (isGit ? out('git', ['describe', '--tags', '--abbrev=0'], cwd) : '') || '';
+  const range = baseTag ? `${baseTag}..HEAD` : 'HEAD';
+  const changedFiles = isGit
+    ? out('git', ['diff', '--name-only', range], cwd).split('\n').filter(Boolean)
+    : [];
+  const logText = isGit ? out('git', ['log', '--format=%B%x1e', range], cwd) : '';
+  const commitMessages = logText
+    .split('\x1e')
+    .map((item) => item.trim())
+    .filter(Boolean);
+  return { labels, reason, isGit, baseTag, changedFiles, commitMessages };
+};
+
+const resolvePlanDecision = (detectedBump, types, changedFiles, reason) => {
+  let bump = detectedBump;
+  if (!bump) {
+    const runtimeChanged = changedFiles.some(isRuntimeChange);
+    const onlySkippable =
+      types.length > 0 && types.every((type) => ['docs', 'test', 'chore', 'ci'].includes(type));
+    if (runtimeChanged) bump = 'patch';
+    else if (onlySkippable) return { skipReason: 'docs-test-chore-ci-only' };
+    else if (reason) bump = 'patch';
+  }
+  if (!bump) return { skipReason: 'no-release-bump' };
+  if ((bump === 'major' || bump === 'minor') && !reason) return { error: 'need-reason' };
+  return { bump };
+};
+
+const runReleasePlan = (args) => {
+  const cwd = process.cwd();
+  const { pkg } = readPackage(cwd);
+  const context = readPlanContext(args, cwd);
+  const { bump: detectedBump, types } = pickBump(context.labels, context.commitMessages);
+  const result = {
+    publish: false,
+    bump: detectedBump || '',
+    currentVersion: pkg.version,
+    nextVersion: pkg.version,
+    baseTag: context.baseTag,
+    reason: context.reason,
+    changedFiles: context.changedFiles,
+  };
+  if (!context.isGit || context.changedFiles.length === 0) {
+    result.skipReason = 'no-changes';
+  } else {
+    const decision = resolvePlanDecision(detectedBump, types, context.changedFiles, context.reason);
+    if (decision.error) {
+      console.error('release-plan: minor/major releases require --reason or UILO_RELEASE_REASON');
+      process.exitCode = 1;
+      return;
+    }
+    if (decision.skipReason) result.skipReason = decision.skipReason;
+    else {
+      result.publish = true;
+      result.bump = decision.bump;
+      result.nextVersion = nextVersionFor(pkg.version, decision.bump);
+    }
+  }
+  console.log(JSON.stringify(result, null, 2));
+};
+
+if (rawArgs[0] === 'prepublish-guard') {
+  runPrepublishGuard();
+  process.exit(process.exitCode ?? 0);
+}
+if (rawArgs[0] === 'plan') {
+  runReleasePlan(rawArgs.slice(1));
+  process.exit(process.exitCode ?? 0);
+}
+if (rawArgs[0] === 'prepare-pr') {
+  rawArgs = [
+    ...rawArgs.slice(1),
+    '--apply',
+    '--no-publish',
+    '--no-tag',
+    '--no-commit',
+    '--no-build',
+  ];
+}
+if (rawArgs[0] === 'verify') {
+  const cwd = process.cwd();
+  const { pkg } = readPackage(cwd);
+  const settings = resolvePublishSettings(pkg, {}, cwd);
+  try {
+    await verifyPublished({
+      name: pkg.name,
+      version: pkg.version,
+      registry: settings.registry,
+      cwd,
+    });
+    console.log(`Verified ${pkg.name}@${pkg.version}`);
+  } catch (error) {
+    console.error(`verify: ${error.message}`);
+    process.exitCode = 1;
+  }
+  process.exit(process.exitCode ?? 0);
+}
 if (rawArgs[0] === 'stage') {
   runStageCommand(rawArgs.slice(1));
   process.exit(process.exitCode ?? 0);
@@ -318,7 +520,7 @@ program
   .option('--no-build', t('cli.release.help.noBuild'))
   .option('--no-changelog', t('cli.release.help.noChangelog'))
   .option('--batch <dirs>', t('cli.release.help.batch'));
-program.parse();
+program.parse([process.argv[0], process.argv[1], ...rawArgs]);
 
 const opts = program.opts();
 const apply = Boolean(opts.apply);
