@@ -12,10 +12,10 @@ permissions:
 jobs:
   notify:
     if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
-    uses: UiloOrg/ci-workflows/.github/workflows/notify.yml@d6adf569494e5670c55c4a180f113c733f8bb158
+    uses: UiloOrg/ci-workflows/.github/workflows/notify.yml@84130ebd8b1fadd2987d32af2be9006380d8ee60
     secrets: inherit
     with:
-      ci-ref: d6adf569494e5670c55c4a180f113c733f8bb158
+      ci-ref: 84130ebd8b1fadd2987d32af2be9006380d8ee60
       head-sha: ${{ github.event.workflow_run.head_sha }}
       run-url: ${{ github.event.workflow_run.html_url }}
       run-name: CI
