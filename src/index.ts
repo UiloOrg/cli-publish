@@ -1,6 +1,6 @@
-import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 
 export const MANIFEST_FILE = 'resources.manifest.json';

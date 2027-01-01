@@ -1,6 +1,6 @@
 {
   "name": "@uilo/cli-publish",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Uilo child-app publishing and upload",
   "type": "module",
   "main": "./dist/index.js",
@@ -17,13 +17,20 @@
   "files": [
     "dist",
     "scripts/release.mjs",
-    "locales"
+    "scripts/check-published-docs-language.mjs",
+    "scripts/published-docs-language-helpers.mjs",
+    "scripts/publish-internal.mjs",
+    "locales",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "build": "tsup src/index.ts --format esm --dts --clean",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
+    "audit:published-docs": "node scripts/check-published-docs-language.mjs",
+    "publish:internal": "node scripts/publish-internal.mjs",
+    "publish:internal:apply": "node scripts/publish-internal.mjs --apply",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "prepare": "simple-git-hooks",
@@ -32,7 +39,7 @@
     "ci": "uilo-ci",
     "test:rules": "uilo-agents-md check",
     "prepack": "pnpm run build",
-    "prepublishOnly": "pnpm test"
+    "prepublishOnly": "uilo-release prepublish-guard"
   },
   "devDependencies": {
     "@vitest/coverage-v8": "^2.1.8",
