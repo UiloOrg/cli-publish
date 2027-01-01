@@ -26,10 +26,10 @@ concurrency:
 jobs:
   release:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
-    uses: UiloOrg/ci-workflows/.github/workflows/package-release.yml@3eb030235b3a14afcc091c335883be0e6dbfdea1
+    uses: UiloOrg/ci-workflows/.github/workflows/package-release.yml@d6adf569494e5670c55c4a180f113c733f8bb158
     secrets: inherit
     with:
-      ci-ref: 3eb030235b3a14afcc091c335883be0e6dbfdea1
+      ci-ref: d6adf569494e5670c55c4a180f113c733f8bb158
       head-sha: ${{ github.event_name == 'workflow_dispatch' && github.sha || github.event.workflow_run.head_sha }}
       mode: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'auto' }}
       run-url: ${{ github.event.workflow_run.html_url || '' }}
